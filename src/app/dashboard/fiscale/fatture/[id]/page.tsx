@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Download, ExternalLink } from "lucide-react";
+import { Copy, Download, ExternalLink } from "lucide-react";
 import { todayInRome } from "@/lib/fiscale/data/dashboard";
 import { loadInvoiceForXml } from "@/lib/fiscale/data/invoice-xml";
 import { fiscaleDb } from "@/lib/fiscale/data/load";
@@ -64,9 +64,14 @@ export default async function FatturaPage({ params }: { params: Promise<{ id: st
           </>
         }
         action={
-          <Link href="/dashboard/fiscale/fatture" className={btn.outline}>
-            ← Fatture
-          </Link>
+          <>
+            <Link href="/dashboard/fiscale/fatture" className={btn.outline}>
+              ← Fatture
+            </Link>
+            <Link href={`/dashboard/fiscale/fatture/nuova?da=${id}`} className={btn.outline}>
+              <Copy aria-hidden className="h-4 w-4" /> Duplica
+            </Link>
+          </>
         }
       />
 
