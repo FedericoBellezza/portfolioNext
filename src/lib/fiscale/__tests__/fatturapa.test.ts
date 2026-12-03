@@ -65,6 +65,18 @@ function balanced(xml: string): boolean {
 describe("FatturaPA XML", () => {
   const xml = buildFatturaPaXml({ supplier, customer, invoice, progressivo: progressivoInvio(2026, 1) });
 
+  it("trims padded codes coming from char columns (SdI 00200)", () => {
+    const padded = buildFatturaPaXml({
+      supplier,
+      customer,
+      invoice: { ...invoice, documentType: "TD01", lines: invoice.lines.map((l) => ({ ...l, vatNature: l.vatNature.padEnd(4, " ") })) },
+      progressivo: progressivoInvio(2026, 1),
+    });
+    expect(padded).toContain("<Natura>N1</Natura>");
+    expect(padded).not.toMatch(/<Natura>[^<]*\s<\/Natura>/);
+    expect(padded).toContain("rivalsa imposta di bollo");
+  });
+
   it("is well formed and uses the FPR12 namespace", () => {
     expect(balanced(xml)).toBe(true);
     expect(xml).toContain('versione="FPR12"');

@@ -153,7 +153,13 @@ export function buildFatturaPaXml(args: {
   invoice: XmlInvoice;
   progressivo: string;
 }): string {
-  const { supplier: s, customer: c, invoice: inv, progressivo } = args;
+  const { supplier: s, customer: c, progressivo } = args;
+  // Codes are closed lists in the XSD: a padded value (char columns) makes the whole file invalid.
+  const inv = {
+    ...args.invoice,
+    documentType: args.invoice.documentType.trim(),
+    lines: args.invoice.lines.map((l) => ({ ...l, vatNature: l.vatNature.trim() })),
+  };
 
   if (c.kind === "public_administration") {
     throw new FatturaPaError("Le fatture alla PA (FPA12) richiedono la firma digitale: non ancora supportate.");

@@ -98,7 +98,8 @@ export function renderInvoiceXml(input: InvoiceXmlInput) {
         quantity: Number(it.quantity),
         unitPrice: Number(it.unit_price),
         lineTotal: toCents(it.line_total as string),
-        vatNature: String(it.vat_nature),
+        // char(4) in the db: "N1" comes back as "N1  ", which SdI rejects (00200).
+        vatNature: String(it.vat_nature).trim(),
       })),
     },
   });
