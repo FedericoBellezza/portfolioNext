@@ -12,7 +12,8 @@ const plain = (v: unknown) => String(Number(v)).replace(".", ",");
 
 /**
  * Copies client, lines, payment terms and notes of an existing invoice into a new draft.
- * The bollo recharge line is left out: the form adds it again from the totals.
+ * Bollo lines are left out (also the ones in imported invoices, not flagged as recharge):
+ * the form adds the recharge again from the totals.
  */
 async function loadCopy(id: string): Promise<InvoiceFormInitial | null> {
   const db = await fiscaleDb();
@@ -34,7 +35,7 @@ async function loadCopy(id: string): Promise<InvoiceFormInitial | null> {
     termsDays: String(terms),
     notes: invoice.notes ? String(invoice.notes) : "",
     lines: (items ?? [])
-      .filter((it) => !it.is_stamp_duty_recharge)
+      .filter((it) => !it.is_stamp_duty_recharge && !/\bbollo\b/i.test(String(it.description)))
       .map((it) => ({ description: String(it.description), quantity: plain(it.quantity), unitPrice: plain(it.unit_price) })),
   };
 }
