@@ -14,6 +14,9 @@ import { Spinner } from "../../components/form-buttons";
 
 type Line = { description: string; quantity: string; unitPrice: string };
 
+/** Values that pre-fill the form, e.g. when duplicating an existing invoice. */
+export type InvoiceFormInitial = { clientId: string; termsDays: string; notes: string; lines: Line[] };
+
 const parseNumber = (s: string) => {
   const n = Number(s.replace(",", "."));
   return Number.isFinite(n) ? n : 0;
@@ -33,17 +36,22 @@ export function InvoiceForm({
   profile,
   today,
   demo,
+  initial,
 }: {
   clients: ClientRow[];
   profile: FiscalProfile;
   today: string;
   demo: boolean;
+  initial?: InvoiceFormInitial;
 }) {
-  const [clientId, setClientId] = useState(clients[0]?.id ?? "");
+  const initialClient = initial && clients.some((c) => c.id === initial.clientId) ? initial.clientId : null;
+  const [clientId, setClientId] = useState(initialClient ?? clients[0]?.id ?? "");
   const [issueDate, setIssueDate] = useState(today);
-  const [termsDays, setTermsDays] = useState("30");
-  const [notes, setNotes] = useState("");
-  const [lines, setLines] = useState<Line[]>([{ description: "Sviluppo software", quantity: "1", unitPrice: "1000" }]);
+  const [termsDays, setTermsDays] = useState(initial?.termsDays ?? "30");
+  const [notes, setNotes] = useState(initial?.notes ?? "");
+  const [lines, setLines] = useState<Line[]>(
+    initial?.lines.length ? initial.lines : [{ description: "Sviluppo software", quantity: "1", unitPrice: "1000" }],
+  );
   const [state, formAction, pending] = useActionState<DraftState, FormData>(createDraftInvoice, null);
 
   const totals = useMemo(
