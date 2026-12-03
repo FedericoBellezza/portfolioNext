@@ -49,6 +49,16 @@ export async function middleware(request) {
     return supabaseResponse
   }
 
+  // A new redirect response must carry the cookies Supabase set on
+  // supabaseResponse: when a refresh token is dead, auth-js clears the session
+  // cookies there, and dropping them keeps the stale token in the browser, so
+  // every visit retried it ("Invalid Refresh Token" in the runtime logs).
+  const redirectTo = (url) => {
+    const res = NextResponse.redirect(url)
+    supabaseResponse.cookies.getAll().forEach((cookie) => res.cookies.set(cookie))
+    return res
+  }
+
   // Protected routes - dashboard: the owner sees everything, fiscale users only their section.
   if (request.nextUrl.pathname.startsWith('/dashboard')) {
     if (!user) {
@@ -57,20 +67,20 @@ export async function middleware(request) {
       url.pathname = '/login'
       url.search = ''
       url.searchParams.set('next', request.nextUrl.pathname)
-      return NextResponse.redirect(url)
+      return redirectTo(url)
     }
 
     const access = accessOf(user.email)
     if (!access) {
       const url = request.nextUrl.clone()
       url.pathname = '/'
-      return NextResponse.redirect(url)
+      return redirectTo(url)
     }
     if (!canAccessPath(access, request.nextUrl.pathname)) {
       const url = request.nextUrl.clone()
       url.pathname = homeOf(access)
       url.search = ''
-      return NextResponse.redirect(url)
+      return redirectTo(url)
     }
   }
 
@@ -82,7 +92,7 @@ export async function middleware(request) {
       const url = request.nextUrl.clone()
       url.pathname = next?.startsWith('/dashboard') && canAccessPath(access, next) ? next : homeOf(access)
       url.search = ''
-      return NextResponse.redirect(url)
+      return redirectTo(url)
     }
   }
 

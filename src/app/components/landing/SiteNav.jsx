@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useScroll, useMotionValueEvent } from "motion/react";
 import { ListIcon, XIcon, WhatsappLogoIcon } from "@phosphor-icons/react";
 import { NAV_LINKS, CTA, CONTACT } from "@/lib/site-data";
 
@@ -10,12 +9,24 @@ export default function SiteNav() {
   const [condensed, setCondensed] = useState(false);
   const [active, setActive] = useState("");
 
-  // Motion's scroll value instead of a raw scroll listener: batched,
-  // no re-render per frame beyond the single boolean flip.
-  const { scrollY } = useScroll();
-  useMotionValueEvent(scrollY, "change", (y) => {
-    setCondensed((prev) => (prev === y > 24 ? prev : y > 24));
-  });
+  // Passive scroll listener throttled to one read per frame; React skips the
+  // re-render unless the boolean actually flips.
+  useEffect(() => {
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      setCondensed(window.scrollY > 24);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, []);
 
   useEffect(() => {
     const observer = new IntersectionObserver(

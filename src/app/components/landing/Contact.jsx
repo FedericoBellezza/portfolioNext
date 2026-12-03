@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState } from "react";
-import emailjs from "@emailjs/browser";
 import toast, { Toaster } from "react-hot-toast";
 import {
   PaperPlaneTiltIcon,
@@ -89,8 +88,11 @@ export default function Contact() {
     }
 
     setStatus("sending");
-    emailjs
-      .sendForm(SERVICE_ID, TEMPLATE_ID, event.target, PUBLIC_KEY)
+    // Loaded on submit: most visitors never send the form.
+    import("@emailjs/browser")
+      .then(({ default: emailjs }) =>
+        emailjs.sendForm(SERVICE_ID, TEMPLATE_ID, event.target, PUBLIC_KEY),
+      )
       .then(() => {
         setStatus("sent");
         formRef.current?.reset();

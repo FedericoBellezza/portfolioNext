@@ -3,6 +3,10 @@ import { redirect } from 'next/navigation'
 import { accessOf } from '@/lib/auth/access'
 import DashboardNav from './components/DashboardNav'
 
+// Always per-request (auth cookies). Declared explicitly so the build doesn't try
+// to prerender it and log the cookies() bailout as "Supabase unreachable".
+export const dynamic = 'force-dynamic'
+
 export const metadata = {
   title: 'Dashboard | Federico Bellezza',
   description: 'Dashboard privata per la gestione delle automazioni',

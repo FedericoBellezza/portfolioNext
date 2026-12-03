@@ -1,11 +1,15 @@
 "use client";
 
-import { motion, useReducedMotion } from "motion/react";
+import { useEffect, useRef, useState } from "react";
 
 /**
  * Isolated client leaf for scroll-entry motion. Motivation: sequence.
  * Content arrives in reading order instead of all at once.
  * Section shells stay server components and just wrap their children in this.
+ *
+ * Plain IntersectionObserver + a CSS transition (see [data-reveal] in
+ * globals.css) instead of motion/react: same effect, without shipping an
+ * animation library in the landing's first-load JavaScript.
  */
 export default function Reveal({
   children,
@@ -14,18 +18,40 @@ export default function Reveal({
   className,
   style,
 }) {
-  const reduce = useReducedMotion();
+  const ref = useRef(null);
+  const [shown, setShown] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (
+      !("IntersectionObserver" in window) ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      setShown(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setShown(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.25 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   return (
-    <motion.div
+    <div
+      ref={ref}
       className={className}
-      style={style}
-      initial={reduce ? false : { opacity: 0, y }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.25 }}
-      transition={{ duration: 0.65, delay, ease: [0.16, 1, 0.3, 1] }}
+      data-reveal={shown ? "in" : ""}
+      style={{ ...style, "--reveal-y": `${y}px`, "--reveal-delay": `${delay}s` }}
     >
       {children}
-    </motion.div>
+    </div>
   );
 }
