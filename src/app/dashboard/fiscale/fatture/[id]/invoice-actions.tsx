@@ -1,6 +1,7 @@
 "use client";
 
-import { startTransition, useActionState } from "react";
+import { startTransition, useActionState, useState } from "react";
+import { ExternalLink } from "lucide-react";
 import { btn, cx } from "../../components/ui";
 import { issueInvoiceAction, registerCollectionAction, updateSdiStatusAction, type InvoiceActionState } from "./actions";
 import { Spinner } from "../../components/form-buttons";
@@ -101,5 +102,28 @@ export function CollectionForm({ id, remaining, today }: { id: string; remaining
       </button>
       <Feedback state={state} />
     </form>
+  );
+}
+
+/** Opens the portal search and copies the SdI identifier, ready to be pasted there. */
+export function MonitoringLink({ href, identifier }: { href: string; identifier: string | null }) {
+  const [message, setMessage] = useState("");
+  const copy = () => {
+    if (!identifier) return;
+    // No preventDefault: the link still opens the new tab.
+    navigator.clipboard.writeText(identifier).then(
+      () => setMessage(`Identificativo ${identifier} copiato.`),
+      () => setMessage(`Copia non riuscita: l'identificativo è ${identifier}.`),
+    );
+  };
+  return (
+    <>
+      <a href={href} target="_blank" rel="noopener noreferrer" onClick={copy} className={cx(btn.outline, "mt-2")}>
+        Apri Monitoraggio <ExternalLink aria-hidden className="h-4 w-4" />
+      </a>
+      <p role="status" className="mt-2 text-xs text-[var(--fi-muted)]">
+        {identifier ? message : "Salva l'identificativo SdI qui sotto per copiarlo quando apri il portale."}
+      </p>
+    </>
   );
 }

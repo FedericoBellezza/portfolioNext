@@ -10,7 +10,7 @@ import { daysBetween, date, eur } from "../../components/format";
 import { ConfirmSubmit, SubmitButton } from "../../components/form-buttons";
 import { Badge, btn, PageTitle, Panel } from "../../components/ui";
 import { deleteCollectionAction, deleteDraftAction, regenerateXmlAction } from "./actions";
-import { CollectionForm, IssueForm, SdiStatusForm } from "./invoice-actions";
+import { CollectionForm, IssueForm, MonitoringLink, SdiStatusForm } from "./invoice-actions";
 
 export const metadata = { title: "Fattura | Fiscale" };
 
@@ -212,14 +212,16 @@ export default async function FatturaPage({ params }: { params: Promise<{ id: st
                       ? "Trasmissione → carica il file. Il portale controlla l'XML prima dell'invio."
                       : "Cerca la fattura tra quelle emesse per vedere l'esito dello SdI."}
                   </p>
-                  <a
-                    href={toUpload ? UPLOAD_URL : MONITORING_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={`${btn.outline} mt-2`}
-                  >
-                    {toUpload ? "Apri Trasmissione" : "Apri Monitoraggio"} <ExternalLink aria-hidden className="h-4 w-4" />
-                  </a>
+                  {toUpload ? (
+                    <a href={UPLOAD_URL} target="_blank" rel="noopener noreferrer" className={`${btn.outline} mt-2`}>
+                      Apri Trasmissione <ExternalLink aria-hidden className="h-4 w-4" />
+                    </a>
+                  ) : (
+                    <MonitoringLink
+                      href={MONITORING_URL}
+                      identifier={invoice.sdi_identifier ? String(invoice.sdi_identifier) : null}
+                    />
+                  )}
                 </li>
                 <li>
                   <p className="fi-label mb-1.5">3 · Segna l&apos;esito</p>
