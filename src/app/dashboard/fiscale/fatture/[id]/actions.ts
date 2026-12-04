@@ -6,6 +6,7 @@ import { requireFiscaleUser } from "@/lib/fiscale/auth";
 import { FatturaPaError, progressivoAttempt } from "@/lib/fiscale/fatturapa";
 import { loadInvoiceForXml, renderInvoiceXml, snapshotOf } from "@/lib/fiscale/data/invoice-xml";
 import { fiscaleDb } from "@/lib/fiscale/data/load";
+import { markCollectedAsDelivered } from "@/lib/fiscale/data/mark-delivered";
 
 export type InvoiceActionState = { ok: boolean; message: string } | null;
 
@@ -228,6 +229,7 @@ export async function registerCollectionAction(_prev: InvoiceActionState, formDa
     console.error("[fiscale] insert collection:", error.message);
     return { ok: false, message: "Salvataggio non riuscito." };
   }
+  await markCollectedAsDelivered(db, [id]);
   revalidate(id);
   return { ok: true, message: "Incasso registrato." };
 }

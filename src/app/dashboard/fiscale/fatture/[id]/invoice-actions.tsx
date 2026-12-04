@@ -61,7 +61,7 @@ export function SdiStatusForm({ id, current, identifier }: { id: string; current
       <input type="hidden" name="id" value={id} />
       <div>
         <label htmlFor="status" className={fieldLabel}>Esito sul portale</label>
-        <select id="status" name="status" defaultValue={current === "not_sent" ? "sent" : current}>
+        <select key={current} id="status" name="status" defaultValue={current === "not_sent" ? "sent" : current}>
           {OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>{o.label}</option>
           ))}

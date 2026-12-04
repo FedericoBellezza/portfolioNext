@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireFiscaleUser } from "@/lib/fiscale/auth";
 import { fiscaleDb } from "@/lib/fiscale/data/load";
+import { markCollectedAsDelivered } from "@/lib/fiscale/data/mark-delivered";
 
 export type BulkState = { ok: boolean; message: string; errors?: Record<string, string> } | null;
 
@@ -57,6 +58,7 @@ export async function registerCollectionsAction(_prev: BulkState, formData: Form
     console.error("[fiscale] bulk collections:", error.message);
     return { ok: false, message: "Salvataggio non riuscito." };
   }
+  await markCollectedAsDelivered(db, rows.map((r) => r.invoice_id));
   revalidatePath("/dashboard/fiscale", "layout");
   return { ok: true, message: rows.length === 1 ? "1 incasso registrato." : `${rows.length} incassi registrati.` };
 }

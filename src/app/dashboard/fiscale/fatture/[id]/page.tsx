@@ -14,7 +14,8 @@ import { CollectionForm, IssueForm, SdiStatusForm } from "./invoice-actions";
 
 export const metadata = { title: "Fattura | Fiscale" };
 
-const PORTAL_URL = "https://ivaservizi.agenziaentrate.gov.it/portale/";
+const UPLOAD_URL = "https://ivaservizi.agenziaentrate.gov.it/ser/fatturewizard/#/trasmissione";
+const MONITORING_URL = "https://ivaservizi.agenziaentrate.gov.it/ser/monitoraggio/?v=1729523483132#/fattureB2B/emesse/ricerca";
 
 const SDI_LABEL: Record<string, string> = {
   not_sent: "Da inviare",
@@ -50,6 +51,8 @@ export default async function FatturaPage({ params }: { params: Promise<{ id: st
   const draft = invoice.status === "draft";
   const client = (invoice.client_snapshot as Row | null) ?? currentClient;
   const sdi = String(invoice.sdi_status);
+  // A rejected invoice has to be uploaded again, like one never sent.
+  const toUpload = sdi === "not_sent" || sdi === "rejected";
   const issueDate = invoice.issue_date ? String(invoice.issue_date) : null;
   const daysSinceIssue = issueDate ? daysBetween(issueDate, today) : 0;
   const title = draft ? "Bozza di fattura" : `Fattura n. ${invoice.number}/${invoice.fiscal_year}`;
@@ -203,13 +206,19 @@ export default async function FatturaPage({ params }: { params: Promise<{ id: st
                   )}
                 </li>
                 <li>
-                  <p className="fi-label mb-1.5">2 · Caricalo sul portale</p>
+                  <p className="fi-label mb-1.5">2 · {toUpload ? "Caricalo sul portale" : "Controlla sul portale"}</p>
                   <p className="text-[var(--fi-ink-2)]">
-                    Fatture e Corrispettivi → Fatturazione elettronica → Trasmissione → carica il file. Il portale
-                    controlla l&apos;XML prima dell&apos;invio.
+                    {toUpload
+                      ? "Trasmissione → carica il file. Il portale controlla l'XML prima dell'invio."
+                      : "Cerca la fattura tra quelle emesse per vedere l'esito dello SdI."}
                   </p>
-                  <a href={PORTAL_URL} target="_blank" rel="noopener noreferrer" className={`${btn.outline} mt-2`}>
-                    Apri Fatture e Corrispettivi <ExternalLink aria-hidden className="h-4 w-4" />
+                  <a
+                    href={toUpload ? UPLOAD_URL : MONITORING_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`${btn.outline} mt-2`}
+                  >
+                    {toUpload ? "Apri Trasmissione" : "Apri Monitoraggio"} <ExternalLink aria-hidden className="h-4 w-4" />
                   </a>
                 </li>
                 <li>
