@@ -7,6 +7,7 @@ import {
   etfPlan,
   irpefGross,
   matchingInvestment,
+  monthsSinceStart,
   pensionGaps,
   retirementPlan,
   withoutBenefits,
@@ -93,6 +94,12 @@ describe("employee equivalent", () => {
     expect(r.calendarYear).toBe(2066);
     expect(Math.abs(r.inps + r.etfIncome - r.employeeInps)).toBeLessThan(toCents(2));
     expect(r.etf.capital).toBeGreaterThan(r.paid);
+  });
+
+  it("counts the whole months since the opening", () => {
+    expect(monthsSinceStart("2025-11-06", "2026-12-04")).toBe(12);
+    expect(monthsSinceStart("2025-11-06", "2026-12-06")).toBe(13);
+    expect(monthsSinceStart("2026-12-06", "2026-01-01")).toBe(0);
   });
 
   it("takes the unpaid days off the revenue", () => {

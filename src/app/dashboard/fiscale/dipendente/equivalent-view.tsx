@@ -9,14 +9,15 @@ import {
   employeeEquivalent,
   ETF_PLAN,
   matchingInvestment,
+  monthsSinceStart,
   retirementPlan,
   withoutBenefits,
   type comparisonDefaults,
   type Equivalent,
 } from "@/lib/fiscale/employee-equivalent";
-import { toCents, type Cents } from "@/lib/fiscale/money";
+import { roundCents, toCents, type Cents } from "@/lib/fiscale/money";
 import type { FiscalProfile } from "@/lib/fiscale/tax-config";
-import { euro, monthYear, pct } from "../components/format";
+import { date, euro, monthYear, pct } from "../components/format";
 import { card, cx, Panel } from "../components/ui";
 
 const label = "mb-1 block text-xs font-medium text-[var(--fi-ink-2)]";
@@ -85,10 +86,11 @@ function Scenario({ title, note, result, payslips, accent = false, children }: {
   );
 }
 
-export function EquivalentView({ profile, year, defaults, age: profileAge = null }: {
+export function EquivalentView({ profile, year, defaults, today, age: profileAge = null }: {
   profile: FiscalProfile;
   year: number;
   defaults: ReturnType<typeof comparisonDefaults>;
+  today: string;
   /** From the codice fiscale of the profile; null when unknown. */
   age?: number | null;
 }) {
@@ -133,15 +135,28 @@ export function EquivalentView({ profile, year, defaults, age: profileAge = null
 
   const e = matched.employee;
   const retirement = userAge === null ? null : retirementPlan(userAge, e.pension, { ...input, profile });
-  /** [what, you, employee] */
+  const monthsOpen = monthsSinceStart(profile.activityStartDate, today);
+  // The same plan paying in every euro of contributions the employee gets more: it scales with the payment.
+  const allIn = retirement && retirement.etf.monthly > 0 ? sameEuros.invest / 12 / retirement.etf.monthly : null;
+  const all = retirement && allIn !== null
+    ? {
+        monthly: roundCents(retirement.etf.monthly * allIn),
+        paid: roundCents(retirement.paid * allIn),
+        capital: roundCents(retirement.etf.capital * allIn),
+        income: roundCents(retirement.etfIncome * allIn),
+      }
+    : null;
+  /** [what, you with the same pension, you investing it all, employee] */
   const retirementRows = retirement && [
-    ["Età", `${ETF_PLAN.retirementAge} anni (${retirement.calendarYear})`, `${ETF_PLAN.retirementAge} anni`],
-    ["Pensione INPS netta, al mese", euro(retirement.inps), euro(retirement.employeeInps)],
-    ["Versato da te nell'ETF in tutto", euro(retirement.paid), "—"],
-    [`Capitale ETF netto a ${ETF_PLAN.retirementAge} anni`, euro(retirement.etf.capital), "—"],
-    ["di cui generato dal rendimento", euro(retirement.etf.capital - retirement.paid), "—"],
-    ["Rendita dall'ETF, al mese", euro(retirement.etfIncome), "—"],
-    ["Totale al mese in pensione", euro(retirement.inps + retirement.etfIncome), euro(retirement.employeeInps)],
+    ["Investi al mese", euro(retirement.etf.monthly), all && euro(all.monthly), "—"],
+    ["Ti restano da spendere oggi, al mese", euro(matched.spendable / 12), all && euro((business.net - all.monthly * 12) / 12), euro((e.net + e.tfrNet) / 12)],
+    ["Età", `${ETF_PLAN.retirementAge} anni (${retirement.calendarYear})`, all && `${ETF_PLAN.retirementAge} anni`, `${ETF_PLAN.retirementAge} anni`],
+    ["Pensione INPS netta, al mese", euro(retirement.inps), all && euro(retirement.inps), euro(retirement.employeeInps)],
+    ["Versato nell'ETF in tutto", euro(retirement.paid), all && euro(all.paid), "—"],
+    [`Capitale ETF netto a ${ETF_PLAN.retirementAge} anni`, euro(retirement.etf.capital), all && euro(all.capital), "—"],
+    ["di cui generato dal rendimento", euro(retirement.etf.capital - retirement.paid), all && euro(all.capital - all.paid), "—"],
+    ["Rendita dall'ETF, al mese", euro(retirement.etfIncome), all && euro(all.income), "—"],
+    ["Totale al mese in pensione", euro(retirement.inps + retirement.etfIncome), all && euro(retirement.inps + all.income), euro(retirement.employeeInps)],
   ];
   const rows: [string, string, string][] = [
     ["Lordo annuo (ricavi / RAL)", euro(business.revenue), euro(e.gross)],
@@ -212,21 +227,34 @@ export function EquivalentView({ profile, year, defaults, age: profileAge = null
       )}
 
       {retirementRows && (
-        <Panel title="Come andresti in pensione" description="Scenario con la stessa pensione, in euro di oggi">
+        <Panel title="Come andresti in pensione" description="In euro di oggi: investendo quanto basta, o tutti i contributi che non versi rispetto al dipendente">
+          {retirement && (
+            <div className="mb-4 rounded-xl border border-[var(--fi-rule)] p-4">
+              <h3 className="text-sm font-medium">Quanto dovresti avere già investito</h3>
+              <p className="fi-num mt-1 text-2xl font-semibold">{euro(retirement.etf.monthly * monthsOpen)}</p>
+              <p className="mt-1 max-w-[70ch] text-xs text-[var(--fi-muted)]">
+                {euro(retirement.etf.monthly)} per {monthsOpen} mesi, dall&apos;apertura della partita IVA il{" "}
+                {date(profile.activityStartDate)}. Sono i soldi versati, senza rendimenti, alla cifra di oggi: la tabella
+                qui sotto non li conta.
+              </p>
+            </div>
+          )}
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[26rem] text-sm">
+            <table className="w-full min-w-[34rem] text-sm">
               <thead>
                 <tr className="text-left text-xs text-[var(--fi-ink-2)]">
                   <th className="py-2 font-medium">Voce</th>
-                  <th className="py-2 pl-4 text-right font-medium">Tu, partita IVA</th>
+                  <th className="py-2 pl-4 text-right font-medium">Stessa pensione</th>
+                  {all && <th className="py-2 pl-4 text-right font-medium">Investi tutto</th>}
                   <th className="py-2 pl-4 text-right font-medium">Dipendente</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--fi-rule)] border-t border-[var(--fi-rule)]">
-                {retirementRows.map(([k, mine, theirs]) => (
+                {retirementRows.map(([k, mine, more, theirs]) => (
                   <tr key={k}>
                     <th scope="row" className="py-2 text-left font-normal text-[var(--fi-ink-2)]">{k}</th>
                     <td className="fi-num py-2 pl-4 text-right">{mine}</td>
+                    {all && <td className="fi-num py-2 pl-4 text-right">{more}</td>}
                     <td className="fi-num py-2 pl-4 text-right">{theirs}</td>
                   </tr>
                 ))}

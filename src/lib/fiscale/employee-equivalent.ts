@@ -329,6 +329,13 @@ export function retirementPlan(age: number, employeePension: Cents, input: Busin
   };
 }
 
+/** Whole months from the opening of the activity to today (ISO dates). */
+export function monthsSinceStart(startDate: string, today: string): number {
+  const [y0, m0, d0] = startDate.split("-").map(Number);
+  const [y, m, d] = today.split("-").map(Number);
+  return Math.max(0, (y - y0) * 12 + (m - m0) - (d < d0 ? 1 : 0));
+}
+
 /** Year compared: a full one, so the one after the start when the activity is new. */
 export function comparisonYear(current: number, profile: FiscalProfile): number {
   return Math.max(current, Number(profile.activityStartDate.slice(0, 4)) + 1);

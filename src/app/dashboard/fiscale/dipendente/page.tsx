@@ -24,6 +24,7 @@ export default async function DipendentePage() {
         profile={data.profile}
         year={comparisonYear(model.year, data.profile)}
         defaults={comparisonDefaults(model)}
+        today={today}
         age={data.owner.birthDate ? ageOn(data.owner.birthDate, today) : null}
       />
     </>
