@@ -1,6 +1,6 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
 
-Private study assistant (RAG chat at `/dashboard/assistant`): see [docs/assistente-studio.md](docs/assistente-studio.md).
+Private tax dashboard at `/dashboard/fiscale`: see [docs/fiscale.md](docs/fiscale.md). AI answers go through the n8n webhook `assistant-generate` (`N8N_ASSISTANT_URL`, `N8N_ASSISTANT_SECRET`); OCR of scans uses `OPENAI_API_KEY`.
 
 ## Getting Started
 

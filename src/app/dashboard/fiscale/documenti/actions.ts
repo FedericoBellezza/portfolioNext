@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireFiscaleUser } from "@/lib/fiscale/auth";
 import { fiscaleDb } from "@/lib/fiscale/data/load";
-import { generate } from "@/lib/assistant/generate";
+import { generate } from "@/lib/ai/generate";
 import {
   F24_EFFORT,
   F24_MODEL,

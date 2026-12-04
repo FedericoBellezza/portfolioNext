@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { accessOf } from "@/lib/auth/access";
 import { createClient } from "@/lib/supabase/server";
 import { NavProgress } from "./components/nav-progress";
 import { SubNav } from "./components/sub-nav";
@@ -18,12 +17,10 @@ export const metadata = {
 // Autenticazione: middleware + layout di /dashboard (owner e utenti della sola sezione Fiscale,
 // vedi lib/auth/access.js). Dati nello schema `fiscale` di Supabase, protetti da RLS per utente.
 // The section breaks out of the dashboard container to read as its own app:
-// full width under the dashboard nav, when there is one (the body already hides horizontal overflow).
+// full width (the body already hides horizontal overflow).
 export default async function FiscaleLayout({ children }: { children: React.ReactNode }) {
-  // No dashboard top bar here, for anyone (DashboardNav hides itself on these paths): the rail
-  // shows the account and logout, plus the way back to the dashboard for the owner.
+  // The rail shows the account and logout.
   const { data } = await (await createClient()).auth.getUser();
-  const isOwner = accessOf(data.user?.email) === "owner";
 
   return (
     <>
@@ -35,7 +32,7 @@ export default async function FiscaleLayout({ children }: { children: React.Reac
         style={{ "--dash-nav-h": "0px" } as React.CSSProperties}
       >
         <div className="flex min-h-[calc(100vh_-_var(--dash-nav-h,61px))] flex-col lg:flex-row">
-          <SubNav email={data.user?.email ?? null} backHref={isOwner ? "/dashboard" : null} />
+          <SubNav email={data.user?.email ?? null} />
           <div className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
             <div className="mx-auto max-w-[1180px]">{children}</div>
           </div>

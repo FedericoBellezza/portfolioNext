@@ -1,7 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
-import { accessOf } from '@/lib/auth/access'
-import DashboardNav from './components/DashboardNav'
 
 // Always per-request (auth cookies). Declared explicitly so the build doesn't try
 // to prerender it and log the cookies() bailout as "Supabase unreachable".
@@ -42,16 +40,8 @@ export default async function DashboardLayout({ children }) {
     redirect('/login')
   }
 
-  // Users of the fiscal section only get no top bar: their section has its own menu and logout.
-  // --dash-nav-h tells the sections how tall the bar is (61px, or none).
-  const showNav = accessOf(user.email) === 'owner'
-
   return (
-    <div
-      className="min-h-screen dashboard-theme bg-[var(--dashboard-bg)]"
-      style={{ '--dash-nav-h': showNav ? '61px' : '0px' }}
-    >
-      {showNav && <DashboardNav user={user} access="owner" />}
+    <div className="min-h-screen dashboard-theme bg-[var(--dashboard-bg)]">
       <main className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {children}
       </main>

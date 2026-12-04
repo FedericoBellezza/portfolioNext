@@ -10,8 +10,6 @@ const compat = new FlatCompat({
 });
 
 const eslintConfig = [
-  // studio/ è un progetto Remotion separato, con il suo package.json.
-  { ignores: ["studio/**"] },
   ...compat.extends("next/core-web-vitals"),
 ];
 

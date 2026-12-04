@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { MODELS } from "@/lib/assistant/constants";
-import { ExtractionError, extractDocument } from "@/lib/assistant/extract";
-import { generate } from "@/lib/assistant/generate";
+import { MODELS } from "@/lib/ai/constants";
+import { ExtractionError, extractDocument } from "@/lib/ai/extract";
+import { generate } from "@/lib/ai/generate";
 import {
   AdvisorInputError,
   advisorSystem,
@@ -31,7 +31,7 @@ import { pdfText } from "@/lib/fiscale/file-text";
 import { createClient } from "@/lib/supabase/server";
 
 // Fiscal chat: the answer comes from Claude Code on the owner's server through
-// the n8n webhook of the study assistant, with web search and a folder of files
+// the n8n webhook "assistant-generate", with web search and a folder of files
 // Claude can open (archive documents, photos and scans attached in the chat),
 // downloaded by n8n from short-lived signed links. 300 s is the route limit;
 // generate() stops just before it.
@@ -325,7 +325,7 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof HttpError) return fail(error.message, error.status);
     if (error instanceof AdvisorInputError) return fail(error.message, 413);
-    // AssistantError from generate(): message and status are meant for the user.
+    // GenerationError from generate(): message and status are meant for the user.
     if (error instanceof Error && typeof (error as { status?: unknown }).status === "number") {
       return fail(error.message, (error as unknown as { status: number }).status);
     }

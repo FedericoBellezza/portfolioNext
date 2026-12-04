@@ -1,7 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // pdf-parse (pdfjs + canvas) and mammoth must stay as plain Node requires on the
-  // server: bundling them breaks the PDF worker. Used by /api/assistant/ingest.
+  // server: bundling them breaks the PDF worker. Used to read documents in the Fiscale section.
   serverExternalPackages: ["pdf-parse", "@napi-rs/canvas", "mammoth"],
 
   // Not in Next's default list, unlike lucide-react. Without this every client

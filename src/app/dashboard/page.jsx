@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
+import { FISCALE_HOME } from '@/lib/auth/access'
 
-// La home della dashboard è la pagina dell'Assistente (Trader AI e Copy Bot sono stati rimossi).
+// La dashboard oggi ha una sola sezione: il Fiscale.
 export default function DashboardPage() {
-  redirect('/dashboard/assistant')
+  redirect(FISCALE_HOME)
 }

@@ -3,28 +3,16 @@ import JSZip from "jszip";
 import mammoth from "mammoth";
 import { generateText } from "ai";
 import { openai } from "@ai-sdk/openai";
-import {
-  MAX_FIGURE_BYTES,
-  MAX_FIGURE_REUSE,
-  MAX_OCR_PAGES,
-  MAX_VISUAL_ITEMS,
-  MIN_FIGURE_BYTES,
-  VISUAL_MAX_WORDS,
-  getExtension,
-} from "./constants";
+import { MAX_OCR_PAGES, VISION_MODEL, getExtension } from "./constants";
 import { describeChartXml, describeConnectors, describeDiagramDataXml } from "./pptxFigures";
-import { VISION_MODEL } from "./vision";
 import { parseRelationships, resolveZipPath, textFromDrawingXml } from "./xml";
 
-// Ogni estrattore restituisce { kind, pageCount, units, visualPlan? }:
+// Ogni estrattore restituisce { kind, pageCount, units }:
 //  - kind: "paged" (PDF, slide), "text" (Word, Markdown, testo), "timed" (sottotitoli)
 //  - units: [{ text, page?, ts?, heading? }] nell'ordine del documento
-//  - visualPlan: figure da far descrivere a un modello vision in un secondo momento
-//    ({ v: 1, kind: "pdf", items: [{ page }] } oppure { v: 1, kind: "pptx", items: [{ slide, media }] })
 
 const MIN_PAGE_CHARS = 30;
 const SUBTITLE_WINDOW_SECONDS = 75;
-const FIGURE_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "webp"];
 
 export class ExtractionError extends Error {}
 
@@ -78,27 +66,8 @@ async function extractPdf(buffer) {
 
   const parser = new PDFParse({ data: new Uint8Array(buffer) });
   let result;
-  let embeddedImagePages = new Set();
   try {
     result = await parser.getText();
-
-    // Pagine con tanto testo ma con un'immagine incorporata (foto, grafico raster): candidate alle figure.
-    const longPages = result.pages
-      .filter((page) => countWords(page.text) >= VISUAL_MAX_WORDS)
-      .map((page) => page.num);
-    if (longPages.length) {
-      try {
-        const images = await parser.getImage({
-          partial: longPages,
-          imageThreshold: 120,
-          imageBuffer: false,
-          imageDataUrl: false,
-        });
-        embeddedImagePages = new Set(images.pages.filter((p) => p.images.length).map((p) => p.pageNumber));
-      } catch (error) {
-        console.warn("[assistant] rilevamento immagini PDF non riuscito:", error.message);
-      }
-    }
   } finally {
     await parser.destroy();
   }
@@ -106,7 +75,6 @@ async function extractPdf(buffer) {
   const pages = result.pages.map((page) => ({
     page: page.num,
     text: normalizeText(page.text),
-    words: countWords(page.text),
   }));
   const withText = pages.filter((page) => page.text.length >= MIN_PAGE_CHARS);
 
@@ -120,25 +88,7 @@ async function extractPdf(buffer) {
     kind: "paged",
     pageCount: pages.length,
     units: withText.map((page) => ({ text: page.text, page: page.page })),
-    visualPlan: planPdfFigures(pages, embeddedImagePages),
   };
-}
-
-function countWords(text) {
-  return String(text ?? "").split(/\s+/).filter(Boolean).length;
-}
-
-// Pagine "da slide" (poche parole) e pagine con immagini incorporate: le prime con immagini, poi in ordine.
-function planPdfFigures(pages, embeddedImagePages) {
-  const candidates = pages.filter((page) => page.words < VISUAL_MAX_WORDS || embeddedImagePages.has(page.page));
-  candidates.sort(
-    (a, b) => Number(embeddedImagePages.has(b.page)) - Number(embeddedImagePages.has(a.page)) || a.page - b.page,
-  );
-  const items = candidates
-    .slice(0, MAX_VISUAL_ITEMS)
-    .map((page) => ({ page: page.page }))
-    .sort((a, b) => a.page - b.page);
-  return items.length ? { v: 1, kind: "pdf", items } : null;
 }
 
 async function ocrPdf(buffer, pageCount) {
@@ -187,29 +137,6 @@ async function ocrPdf(buffer, pageCount) {
 // PPTX: ogni slide è una "pagina", note del relatore comprese
 // ---------------------------------------------------------------------------
 
-// Un'immagine incorporata è una "figura" da analizzare se non è un'icona (troppo piccola),
-// non è enorme e non è uno sfondo o un logo ripetuto su molte slide.
-async function planPptxFigures(zip, slideMedia) {
-  const usage = new Map();
-  for (const { media } of slideMedia) usage.set(media, (usage.get(media) ?? 0) + 1);
-
-  const sizes = new Map();
-  const items = [];
-  for (const { slide, media } of slideMedia) {
-    if (!FIGURE_EXTENSIONS.includes(getExtension(media))) continue;
-    if (usage.get(media) > MAX_FIGURE_REUSE) continue;
-    if (!sizes.has(media)) {
-      const file = zip.file(media);
-      sizes.set(media, file ? (await file.async("uint8array")).length : 0);
-    }
-    const size = sizes.get(media);
-    if (size < MIN_FIGURE_BYTES || size > MAX_FIGURE_BYTES) continue;
-    items.push({ slide, media });
-    if (items.length >= MAX_VISUAL_ITEMS) break;
-  }
-  return items.length ? { v: 1, kind: "pptx", items } : null;
-}
-
 async function extractPptx(buffer) {
   const zip = await JSZip.loadAsync(buffer);
   const readText = async (zipPath) => {
@@ -237,7 +164,6 @@ async function extractPptx(buffer) {
   if (!slidePaths.length) throw new ExtractionError("Nessuna slide trovata nel file PPTX");
 
   const units = [];
-  const slideMedia = [];
   for (let i = 0; i < slidePaths.length; i++) {
     const slidePath = slidePaths[i];
     const slideDir = path.posix.dirname(slidePath);
@@ -259,8 +185,6 @@ async function extractPptx(buffer) {
       } else if (rel.type.endsWith("/diagramData")) {
         const description = describeDiagramDataXml((await readText(target)) ?? "");
         if (description) figures.push(description);
-      } else if (rel.type.endsWith("/image")) {
-        slideMedia.push({ slide: i + 1, media: target });
       }
     }
     const connectors = describeConnectors(slideXml);
@@ -275,12 +199,8 @@ async function extractPptx(buffer) {
     if (text.length >= MIN_PAGE_CHARS) units.push({ text, page: i + 1 });
   }
 
-  // Le slide fatte solo di immagini non hanno testo: se ci sono figure da analizzare il file è comunque utile.
-  const visualPlan = await planPptxFigures(zip, slideMedia);
-  if (!units.length && !visualPlan) {
-    throw new ExtractionError("Le slide non contengono testo né immagini analizzabili");
-  }
-  return { kind: "paged", pageCount: slidePaths.length, units, visualPlan };
+  if (!units.length) throw new ExtractionError("Le slide non contengono testo");
+  return { kind: "paged", pageCount: slidePaths.length, units };
 }
 
 // ---------------------------------------------------------------------------

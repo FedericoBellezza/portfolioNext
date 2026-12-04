@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { generate } from "@/lib/assistant/generate";
+import { generate } from "@/lib/ai/generate";
 import { requireFiscaleUser } from "@/lib/fiscale/auth";
 import type { FileCheck } from "@/lib/fiscale/data/types";
 import { DOCUMENT_BUCKET } from "@/lib/fiscale/documents";

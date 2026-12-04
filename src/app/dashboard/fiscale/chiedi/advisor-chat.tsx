@@ -16,7 +16,7 @@ import {
   Square,
   X,
 } from "lucide-react";
-import { DEFAULT_MODEL, MODELS } from "@/lib/assistant/constants";
+import { DEFAULT_MODEL, MODELS } from "@/lib/ai/constants";
 import {
   ADVISOR_ACCEPT,
   ADVISOR_MAX_FILES,

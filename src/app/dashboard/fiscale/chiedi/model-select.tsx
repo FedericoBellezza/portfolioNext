@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as Select from "@radix-ui/react-select";
 import { Check, ChevronDown } from "lucide-react";
-import { MODELS } from "@/lib/assistant/constants";
+import { MODELS } from "@/lib/ai/constants";
 import { cx } from "../components/ui";
 
 /** Model picker of the chat: a compact trigger, a menu opening above the composer. */
