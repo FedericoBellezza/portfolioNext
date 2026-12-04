@@ -24,9 +24,7 @@ export default async function ProfiloPage() {
             : "Finché non lo crei la dashboard mostra dati dimostrativi. Bastano pochi minuti: li trovi nella visura camerale e nel certificato di attribuzione della partita IVA."
         }
       />
-      <div className="max-w-[860px]">
-        <ProfileForm initial={profileFormValues(row, auth.user?.email ?? null)} isNew={!row} />
-      </div>
+      <ProfileForm initial={profileFormValues(row, auth.user?.email ?? null)} isNew={!row} />
     </>
   );
 }
