@@ -8,8 +8,8 @@ import {
   irpefGross,
   matchingInvestment,
   pensionGaps,
+  retirementPlan,
   withoutBenefits,
-  withoutInpsReductions,
 } from "../employee-equivalent";
 import { toCents } from "../money";
 import { DEFAULT_PROFILE } from "../tax-config";
@@ -63,7 +63,7 @@ describe("employee equivalent", () => {
     const gaps = (years: number) => Array.from({ length: years }, () => toCents(3_400));
     expect(etfPlan(gaps(40)).monthly).toBeLessThan(etfPlan(gaps(30)).monthly);
     expect(etfPlan(gaps(40), 0.0464).monthly).toBeGreaterThan(etfPlan(gaps(40)).monthly);
-    expect(etfPlan([])).toEqual({ years: 0, missingPension: 0, monthly: 0 });
+    expect(etfPlan([])).toEqual({ years: 0, missingPension: 0, monthly: 0, capital: 0 });
   });
 
   it("matches the pension with the ETF when the age is known", () => {
@@ -82,9 +82,17 @@ describe("employee equivalent", () => {
     const reduced = contributionOutlook(27, input);
     expect(reduced.possible).toBe(40 * 12);
     expect(reduced.months).toBeLessThan(reduced.possible);
-    const full = contributionOutlook(27, { ...input, profile: withoutInpsReductions(profile) });
+    const full = contributionOutlook(27, { ...input, profile: withoutBenefits(profile) });
     expect(full.months).toBe(full.possible);
     expect(contributionOutlook(70, input)).toEqual({ months: 0, possible: 0 });
+  });
+
+  it("ends up with the employee's pension at retirement", () => {
+    const input = { year: 2026, revenue: toCents(31_990), profile, otherCosts: 0 };
+    const r = retirementPlan(27, toCents(8_549), input);
+    expect(r.calendarYear).toBe(2066);
+    expect(Math.abs(r.inps + r.etfIncome - r.employeeInps)).toBeLessThan(toCents(2));
+    expect(r.etf.capital).toBeGreaterThan(r.paid);
   });
 
   it("takes the unpaid days off the revenue", () => {

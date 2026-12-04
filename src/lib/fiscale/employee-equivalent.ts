@@ -232,6 +232,14 @@ export interface EtfPlan {
   missingPension: Cents;
   /** To invest each month, raised with inflation, to get that same income from the ETF. */
   monthly: Cents;
+  /** What those payments are worth at retirement, after the tax on the gains. */
+  capital: Cents;
+}
+
+/** Net monthly pension (over 12 months) from one contribution per year up to retirement. */
+export function netMonthlyPension(contributions: Cents[]): Cents {
+  const montante = contributions.reduce((m, c) => m * (1 + ETF_PLAN.inpsRealGrowth) + c, 0);
+  return roundCents((montante * ETF_PLAN.conversion * (1 - ETF_PLAN.pensionTax)) / 12);
 }
 
 /**
@@ -240,9 +248,8 @@ export interface EtfPlan {
  */
 export function etfPlan(gaps: Cents[], nominalReturn: number = ETF_PLAN.historicalReturn): EtfPlan {
   const years = gaps.length;
-  if (years === 0) return { years, missingPension: 0, monthly: 0 };
-  const montante = gaps.reduce((m, gap) => m * (1 + ETF_PLAN.inpsRealGrowth) + gap, 0);
-  const missingPension = (montante * ETF_PLAN.conversion * (1 - ETF_PLAN.pensionTax)) / 12;
+  if (years === 0) return { years, missingPension: 0, monthly: 0, capital: 0 };
+  const missingPension = netMonthlyPension(gaps);
 
   // What 100 € a month become: gains taxed on the way out, then back to today's euros.
   const unit = 10_000;
@@ -255,8 +262,9 @@ export function etfPlan(gaps: Cents[], nominalReturn: number = ETF_PLAN.historic
     paid += yearly;
   }
   const net = value - Math.max(0, value - paid) * ETF_PLAN.gainsTax;
-  const income = ((net / (1 + ETF_PLAN.inflation) ** years) * ETF_PLAN.withdrawal) / 12;
-  return { years, missingPension: roundCents(missingPension), monthly: roundCents((unit * missingPension) / income) };
+  const capital = net / (1 + ETF_PLAN.inflation) ** years;
+  const monthly = (unit * missingPension) / ((capital * ETF_PLAN.withdrawal) / 12);
+  return { years, missingPension, monthly: roundCents(monthly), capital: roundCents((capital * monthly) / unit) };
 }
 
 /**
@@ -271,9 +279,6 @@ export function pensionGaps(age: number, employeePension: Cents, input: Business
   );
 }
 
-/** Years of contributions needed for the old-age pension at 67. */
-export const OLD_AGE_MIN_YEARS = 20;
-
 /**
  * Months credited from next year to retirement if the revenue stays the same:
  * the same years as `pensionGaps`. `possible` is 12 for each of those years.
@@ -285,11 +290,6 @@ export function contributionOutlook(age: number, input: BusinessInput): { months
   return { months, possible: years * 12 };
 }
 
-/** The same profile paying the full INPS: tax rate unchanged. */
-export function withoutInpsReductions(profile: FiscalProfile): FiscalProfile {
-  return { ...profile, inpsReduction35Active: false, inpsReduction50NewEnrollmentActive: false };
-}
-
 /**
  * Investment that gives the same pension as the employee, from an ETF at its
  * historical return. Without a usable age the years to retirement are unknown:
@@ -298,6 +298,35 @@ export function withoutInpsReductions(profile: FiscalProfile): FiscalProfile {
 export function matchingInvestment(age: number | null, input: BusinessInput): InvestGoal {
   if (age === null || age < 16 || age >= ETF_PLAN.retirementAge) return "pension";
   return (employee) => 12 * etfPlan(pensionGaps(age, employee.pension, input)).monthly;
+}
+
+export interface Retirement {
+  /** Calendar year the retirement age is reached. */
+  calendarYear: number;
+  /** Net monthly pension from the business contributions. */
+  inps: Cents;
+  /** The same for the employee compared with. */
+  employeeInps: Cents;
+  etf: EtfPlan;
+  /** Put into the ETF over the years, in today's euros. */
+  paid: Cents;
+  /** Net monthly income drawn from the ETF capital. */
+  etfIncome: Cents;
+}
+
+/** Where the ETF plan that matches the employee's pension ends up. Contributions from next year on. */
+export function retirementPlan(age: number, employeePension: Cents, input: BusinessInput): Retirement {
+  const gaps = pensionGaps(age, employeePension, input);
+  const own = gaps.map((_, t) => businessYear({ ...input, year: input.year + 1 + t }).pension);
+  const etf = etfPlan(gaps);
+  return {
+    calendarYear: input.year + etf.years,
+    inps: netMonthlyPension(own),
+    employeeInps: netMonthlyPension(gaps.map(() => employeePension)),
+    etf,
+    paid: etf.monthly * 12 * etf.years,
+    etfIncome: roundCents((etf.capital * ETF_PLAN.withdrawal) / 12),
+  };
 }
 
 /** Year compared: a full one, so the one after the start when the activity is new. */

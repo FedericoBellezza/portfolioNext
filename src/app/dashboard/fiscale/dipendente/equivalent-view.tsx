@@ -9,9 +9,8 @@ import {
   employeeEquivalent,
   ETF_PLAN,
   matchingInvestment,
-  OLD_AGE_MIN_YEARS,
+  retirementPlan,
   withoutBenefits,
-  withoutInpsReductions,
   type comparisonDefaults,
   type Equivalent,
 } from "@/lib/fiscale/employee-equivalent";
@@ -52,12 +51,13 @@ function Field({ id, title, note, value, onChange, step = 1 }: {
   );
 }
 
-function Scenario({ title, note, result, payslips, accent = false }: {
+function Scenario({ title, note, result, payslips, accent = false, children }: {
   title: string;
   note: string;
   result: Equivalent;
   payslips: number;
   accent?: boolean;
+  children?: React.ReactNode;
 }) {
   const { employee, invest, spendable } = result;
   const soft = accent ? "text-white/80" : "text-[var(--fi-ink-2)]";
@@ -80,6 +80,7 @@ function Scenario({ title, note, result, payslips, accent = false }: {
           </div>
         ))}
       </dl>
+      {children}
     </section>
   );
 }
@@ -117,13 +118,31 @@ export function EquivalentView({ profile, year, defaults, age: profileAge = null
   const later = businessYear(laterInput);
   const laterMatched = employeeEquivalent(later, matchingInvestment(userAge, laterInput), rate);
 
-  const reduced = profile.inpsReduction35Active || profile.inpsReduction50NewEnrollmentActive;
-  const fullInput = { ...input, profile: withoutInpsReductions(profile) };
-  const full = businessYear(fullInput);
   const outlook = userAge === null ? null : contributionOutlook(userAge, { ...input, profile });
-  const fullOutlook = userAge === null || !reduced ? null : contributionOutlook(userAge, fullInput);
+  /** What the same money and pension do not give back. [what, you, employee] */
+  const stillMissing = [
+    ...(business.creditedMonths < 12 ? [["Mesi di contributi quest'anno", `${business.creditedMonths}`, "12"]] : []),
+    ...(outlook && outlook.months < outlook.possible
+      ? [[`Contributi da ${year + 1} ai ${ETF_PLAN.retirementAge} anni`, yearsAndMonths(outlook.months), `${outlook.possible / 12} anni`]]
+      : []),
+    ["Malattia pagata (mutua)", "no", "sì"],
+    ["Disoccupazione (NASpI)", "no", "sì"],
+    ["Ferie e permessi come tempo libero", "dipende dal cliente", `circa ${(EMPLOYEE.holidayHours + EMPLOYEE.leaveHours) / 8} giorni`],
+    ["Buoni pasto e premi", "no", "se previsti"],
+  ];
 
   const e = matched.employee;
+  const retirement = userAge === null ? null : retirementPlan(userAge, e.pension, { ...input, profile });
+  /** [what, you, employee] */
+  const retirementRows = retirement && [
+    ["Età", `${ETF_PLAN.retirementAge} anni (${retirement.calendarYear})`, `${ETF_PLAN.retirementAge} anni`],
+    ["Pensione INPS netta, al mese", euro(retirement.inps), euro(retirement.employeeInps)],
+    ["Versato da te nell'ETF in tutto", euro(retirement.paid), "—"],
+    [`Capitale ETF netto a ${ETF_PLAN.retirementAge} anni`, euro(retirement.etf.capital), "—"],
+    ["di cui generato dal rendimento", euro(retirement.etf.capital - retirement.paid), "—"],
+    ["Rendita dall'ETF, al mese", euro(retirement.etfIncome), "—"],
+    ["Totale al mese in pensione", euro(retirement.inps + retirement.etfIncome), euro(retirement.employeeInps)],
+  ];
   const rows: [string, string, string][] = [
     ["Lordo annuo (ricavi / RAL)", euro(business.revenue), euro(e.gross)],
     ["Contributi INPS a tuo carico", euro(business.inps), euro(e.inps)],
@@ -152,7 +171,29 @@ export function EquivalentView({ profile, year, defaults, age: profileAge = null
           }
           result={matched}
           payslips={payslips}
-        />
+        >
+          <div className="mt-5 border-t border-white/25 pt-4">
+            <h3 className="text-sm font-semibold">Cosa resta diverso dal dipendente</h3>
+            <table className="mt-2 w-full text-sm">
+              <thead>
+                <tr className="text-xs text-white/80">
+                  <td />
+                  <th scope="col" className="pb-1 pl-3 text-right font-medium">Tu</th>
+                  <th scope="col" className="pb-1 pl-3 text-right font-medium">Dipendente</th>
+                </tr>
+              </thead>
+              <tbody>
+                {stillMissing.map(([what, mine, theirs]) => (
+                  <tr key={what} className="align-top">
+                    <th scope="row" className="py-1 text-left font-normal text-white/80">{what}</th>
+                    <td className="fi-num py-1 pl-3 text-right font-medium">{mine}</td>
+                    <td className="fi-num py-1 pl-3 text-right font-medium">{theirs}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Scenario>
         <Scenario
           title="Senza integrare la pensione"
           note="Spendi tutto il netto e accetti una pensione più bassa"
@@ -161,34 +202,6 @@ export function EquivalentView({ profile, year, defaults, age: profileAge = null
         />
       </div>
 
-      <Panel title="I tuoi mesi di contributi" description="Non entrano nelle cifre qui sopra: investire non li recupera">
-        <dl className="max-w-[70ch] divide-y divide-[var(--fi-rule)] text-sm">
-          {[
-            ["Accreditati quest'anno", `${business.creditedMonths} mesi su 12`],
-            ...(reduced ? [["Quest'anno senza riduzioni INPS", `${full.creditedMonths} mesi su 12`]] : []),
-            ...(outlook ? [[`Da ${year + 1} ai ${ETF_PLAN.retirementAge} anni`, `${yearsAndMonths(outlook.months)} su ${outlook.possible / 12}`]] : []),
-            ...(fullOutlook ? [["Nello stesso periodo senza riduzioni INPS", `${yearsAndMonths(fullOutlook.months)} su ${fullOutlook.possible / 12}`]] : []),
-          ].map(([k, v]) => (
-            <div key={k} className="flex justify-between gap-4 py-2">
-              <dt className="text-[var(--fi-ink-2)]">{k}</dt>
-              <dd className="fi-num shrink-0 font-medium">{v}</dd>
-            </div>
-          ))}
-        </dl>
-        {business.creditedMonths < 12 && (
-          <p className="mt-3 rounded-xl bg-[var(--fi-warning-soft)] px-4 py-3 text-sm text-[var(--fi-warning-text)]">
-            <b className="font-semibold">Quest&apos;anno non matura intero.</b> Per la pensione a {ETF_PLAN.retirementAge} anni servono in genere
-            almeno {OLD_AGE_MIN_YEARS} anni di contributi; l&apos;anticipata ordinaria più di 40.
-          </p>
-        )}
-        {outlook && (
-          <p className="mt-3 max-w-[70ch] text-xs text-[var(--fi-muted)]">
-            Stima con lo stesso fatturato ogni anno e le riduzioni del Profilo sempre attive finché valgono. Non conta i
-            contributi già versati, anche da altri lavori. Regole di oggi.
-          </p>
-        )}
-      </Panel>
-
       {userAge !== null && (
         <p className="max-w-[80ch] text-sm text-[var(--fi-ink-2)]">
           Caso prudente: se il tuo investimento rendesse solo quanto l&apos;INPS, dovresti mettere da parte{" "}
@@ -196,6 +209,35 @@ export function EquivalentView({ profile, year, defaults, age: profileAge = null
           oggi, e lo stipendio equivalente sarebbe{" "}
           <b className="fi-num font-medium text-[var(--fi-ink)]">{euro(sameEuros.employee.net / payslips)}</b>.
         </p>
+      )}
+
+      {retirementRows && (
+        <Panel title="Come andresti in pensione" description="Scenario con la stessa pensione, in euro di oggi">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[26rem] text-sm">
+              <thead>
+                <tr className="text-left text-xs text-[var(--fi-ink-2)]">
+                  <th className="py-2 font-medium">Voce</th>
+                  <th className="py-2 pl-4 text-right font-medium">Tu, partita IVA</th>
+                  <th className="py-2 pl-4 text-right font-medium">Dipendente</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--fi-rule)] border-t border-[var(--fi-rule)]">
+                {retirementRows.map(([k, mine, theirs]) => (
+                  <tr key={k}>
+                    <th scope="row" className="py-2 text-left font-normal text-[var(--fi-ink-2)]">{k}</th>
+                    <td className="fi-num py-2 pl-4 text-right">{mine}</td>
+                    <td className="fi-num py-2 pl-4 text-right">{theirs}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-3 max-w-[70ch] text-xs text-[var(--fi-muted)]">
+            Pensione di vecchiaia con le regole di oggi: l&apos;età tende a salire. Importi su 12 mesi, dai contributi dal{" "}
+            {year + 1} in poi. L&apos;ETF non è garantito; senza investire ti resta solo la pensione INPS.
+          </p>
+        </Panel>
       )}
 
       <Panel title="I tuoi numeri" description={`Un anno intero con le regole ${year}. Cambiali per fare le tue prove.`}>
@@ -311,7 +353,12 @@ export function EquivalentView({ profile, year, defaults, age: profileAge = null
               in pensione prelevi il {pct(ETF_PLAN.withdrawal)} l&apos;anno.
             </li>
           )}
-          <li>Non contano malattia, disoccupazione (NASpI), buoni pasto e premi: valgono a favore del dipendente.</li>
+          {outlook && (
+            <li>
+              Anni di contributi: stima con lo stesso fatturato ogni anno e le riduzioni del Profilo finché valgono, senza
+              quelli già versati.
+            </li>
+          )}
         </ul>
       </Panel>
     </div>
