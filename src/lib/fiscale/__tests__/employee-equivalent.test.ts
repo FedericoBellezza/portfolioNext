@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   businessYear,
+  contributionOutlook,
   employeeEquivalent,
   employeePay,
   etfPlan,
@@ -8,6 +9,7 @@ import {
   matchingInvestment,
   pensionGaps,
   withoutBenefits,
+  withoutInpsReductions,
 } from "../employee-equivalent";
 import { toCents } from "../money";
 import { DEFAULT_PROFILE } from "../tax-config";
@@ -73,6 +75,16 @@ describe("employee equivalent", () => {
     expect(etf.employee.gross).toBeGreaterThan(sameEuros.employee.gross);
     expect(matchingInvestment(null, input)).toBe("pension");
     expect(matchingInvestment(70, input)).toBe("pension");
+  });
+
+  it("adds up the credited months until 67", () => {
+    const input = { year: 2026, revenue: toCents(31_990), profile, otherCosts: 0 };
+    const reduced = contributionOutlook(27, input);
+    expect(reduced.possible).toBe(40 * 12);
+    expect(reduced.months).toBeLessThan(reduced.possible);
+    const full = contributionOutlook(27, { ...input, profile: withoutInpsReductions(profile) });
+    expect(full.months).toBe(full.possible);
+    expect(contributionOutlook(70, input)).toEqual({ months: 0, possible: 0 });
   });
 
   it("takes the unpaid days off the revenue", () => {

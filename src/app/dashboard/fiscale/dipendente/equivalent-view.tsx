@@ -3,12 +3,15 @@
 import { useState } from "react";
 import {
   businessYear,
+  contributionOutlook,
   DEFAULT_SURTAX_RATE,
   EMPLOYEE,
   employeeEquivalent,
   ETF_PLAN,
   matchingInvestment,
+  OLD_AGE_MIN_YEARS,
   withoutBenefits,
+  withoutInpsReductions,
   type comparisonDefaults,
   type Equivalent,
 } from "@/lib/fiscale/employee-equivalent";
@@ -23,6 +26,14 @@ const hint = "mt-1 text-xs text-[var(--fi-muted)]";
 /** Empty or invalid fields count as zero. */
 const num = (s: string) => Math.max(0, Number(s.replace(",", ".")) || 0);
 const asInput = (c: Cents) => String(Math.round(c / 100));
+
+/** 332 → "27 anni e 8 mesi". */
+function yearsAndMonths(months: number) {
+  const y = Math.floor(months / 12);
+  const m = months % 12;
+  const years = y === 1 ? "1 anno" : `${y} anni`;
+  return m === 0 ? years : `${years} e ${m === 1 ? "1 mese" : `${m} mesi`}`;
+}
 
 function Field({ id, title, note, value, onChange, step = 1 }: {
   id: string;
@@ -106,6 +117,12 @@ export function EquivalentView({ profile, year, defaults, age: profileAge = null
   const later = businessYear(laterInput);
   const laterMatched = employeeEquivalent(later, matchingInvestment(userAge, laterInput), rate);
 
+  const reduced = profile.inpsReduction35Active || profile.inpsReduction50NewEnrollmentActive;
+  const fullInput = { ...input, profile: withoutInpsReductions(profile) };
+  const full = businessYear(fullInput);
+  const outlook = userAge === null ? null : contributionOutlook(userAge, { ...input, profile });
+  const fullOutlook = userAge === null || !reduced ? null : contributionOutlook(userAge, fullInput);
+
   const e = matched.employee;
   const rows: [string, string, string][] = [
     ["Lordo annuo (ricavi / RAL)", euro(business.revenue), euro(e.gross)],
@@ -143,6 +160,34 @@ export function EquivalentView({ profile, year, defaults, age: profileAge = null
           payslips={payslips}
         />
       </div>
+
+      <Panel title="I tuoi mesi di contributi" description="Non entrano nelle cifre qui sopra: investire non li recupera">
+        <dl className="max-w-[70ch] divide-y divide-[var(--fi-rule)] text-sm">
+          {[
+            ["Accreditati quest'anno", `${business.creditedMonths} mesi su 12`],
+            ...(reduced ? [["Quest'anno senza riduzioni INPS", `${full.creditedMonths} mesi su 12`]] : []),
+            ...(outlook ? [[`Da ${year + 1} ai ${ETF_PLAN.retirementAge} anni`, `${yearsAndMonths(outlook.months)} su ${outlook.possible / 12}`]] : []),
+            ...(fullOutlook ? [["Nello stesso periodo senza riduzioni INPS", `${yearsAndMonths(fullOutlook.months)} su ${fullOutlook.possible / 12}`]] : []),
+          ].map(([k, v]) => (
+            <div key={k} className="flex justify-between gap-4 py-2">
+              <dt className="text-[var(--fi-ink-2)]">{k}</dt>
+              <dd className="fi-num shrink-0 font-medium">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        {business.creditedMonths < 12 && (
+          <p className="mt-3 rounded-xl bg-[var(--fi-warning-soft)] px-4 py-3 text-sm text-[var(--fi-warning-text)]">
+            <b className="font-semibold">Quest&apos;anno non matura intero.</b> Per la pensione a {ETF_PLAN.retirementAge} anni servono in genere
+            almeno {OLD_AGE_MIN_YEARS} anni di contributi; l&apos;anticipata ordinaria più di 40.
+          </p>
+        )}
+        {outlook && (
+          <p className="mt-3 max-w-[70ch] text-xs text-[var(--fi-muted)]">
+            Stima con lo stesso fatturato ogni anno e le riduzioni del Profilo sempre attive finché valgono. Non conta i
+            contributi già versati, anche da altri lavori. Regole di oggi.
+          </p>
+        )}
+      </Panel>
 
       {userAge !== null && (
         <p className="max-w-[80ch] text-sm text-[var(--fi-ink-2)]">
@@ -212,15 +257,6 @@ export function EquivalentView({ profile, year, defaults, age: profileAge = null
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <Scenario title="Con la cifra che hai scelto" note={`Investi ${euro(custom.invest / 12)} al mese`} result={custom} payslips={payslips} />
         </div>
-      )}
-
-      {business.creditedMonths < 12 && (
-        <p className="rounded-xl bg-[var(--fi-warning-soft)] px-4 py-3 text-sm text-[var(--fi-warning-text)]">
-          <b className="font-semibold">Attenzione ai mesi di contributi.</b>{" "}
-          {profile.inpsReduction50NewEnrollmentActive ? "Finché dura la riduzione del 50% (36 mesi)" : "Con questi versamenti"}{" "}
-          l&apos;INPS ti accredita circa {business.creditedMonths} mesi su 12, non l&apos;anno intero. Investire a parte aumenta i tuoi risparmi, ma non
-          recupera i mesi che servono per andare in pensione.
-        </p>
       )}
 
       <Panel title="Il confronto nel dettaglio" description="Colonna dipendente: lo scenario con la stessa pensione">

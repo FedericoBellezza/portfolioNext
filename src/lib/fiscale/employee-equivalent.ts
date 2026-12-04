@@ -271,6 +271,25 @@ export function pensionGaps(age: number, employeePension: Cents, input: Business
   );
 }
 
+/** Years of contributions needed for the old-age pension at 67. */
+export const OLD_AGE_MIN_YEARS = 20;
+
+/**
+ * Months credited from next year to retirement if the revenue stays the same:
+ * the same years as `pensionGaps`. `possible` is 12 for each of those years.
+ */
+export function contributionOutlook(age: number, input: BusinessInput): { months: number; possible: number } {
+  const years = Math.max(0, ETF_PLAN.retirementAge - Math.floor(age));
+  let months = 0;
+  for (let t = 0; t < years; t++) months += businessYear({ ...input, year: input.year + 1 + t }).creditedMonths;
+  return { months, possible: years * 12 };
+}
+
+/** The same profile paying the full INPS: tax rate unchanged. */
+export function withoutInpsReductions(profile: FiscalProfile): FiscalProfile {
+  return { ...profile, inpsReduction35Active: false, inpsReduction50NewEnrollmentActive: false };
+}
+
 /**
  * Investment that gives the same pension as the employee, from an ETF at its
  * historical return. Without a usable age the years to retirement are unknown:
