@@ -160,6 +160,15 @@ export function fiscalSnapshot(args: {
     ...yearLines(d.ytd),
     `Stima a fine anno con i ricavi già incassati (INPS dell'anno tutti dedotti): imposta ${eur(d.yearEndOnCurrentRevenue.substituteTax)}, INPS di competenza ${eur(d.yearEndOnCurrentRevenue.inpsDue.total)}.`,
     `Proiezione lineare dei ricavi a fine anno: ${eur(d.projected.grossRevenue)}; imposta ${eur(d.projected.substituteTax)}, INPS ${eur(d.projected.inpsDue.total)}.`,
+    ...(d.monthlyNet
+      ? [
+          `Netto medio al mese mostrato nella card "Ti resta" della Panoramica, calcolato sul fatturato come se fosse tutto incassato: ${eur(d.monthlyNet.monthly)} ${
+            d.last12
+              ? `sul fatturato degli ultimi 12 mesi chiusi (${eur(d.last12.revenue)}, da ${d.last12.from} a ${d.last12.to})`
+              : `se il ritmo continua fino al 31/12 (fatturato dell'anno ${eur(d.monthlyNet.yearRevenue)} = ${eur(d.invoicedYtd)} fino a oggi × giorni di attività dell'anno ÷ giorni trascorsi)`
+          }, pari a ${eur(d.monthlyNet.yearly)} netti all'anno (la cifra "Ti resta"). Calcolo: fatturato − INPS di competenza − imposta${d.inail.amount > 0 ? ` − INAIL ${eur(d.inail.amount)}` : ""}, diviso per i mesi di attività dell'anno. Diritto camerale e bolli non sono tolti.`,
+        ]
+      : []),
     `Incassi per mese: ${d.monthlyRevenue.map((c, i) => `${i + 1}: ${eur(c)}`).join(", ")}.`,
     `Fatture emesse ancora da incassare: ${eur(d.outstanding)}. Spese registrate nell'anno: ${eur(d.expensesYtd)} (nel forfettario non si deducono).`,
   ]);

@@ -20,6 +20,33 @@ export const COEFFICIENTS = [
 const PERSONAL_TAX_CODE = /^[A-Z]{6}[0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{3}[A-Z]$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** Month letters of the codice fiscale, January to December. */
+const TAX_CODE_MONTHS = "ABCDEHLMPRST";
+
+/**
+ * Birth date written in a personal codice fiscale (ISO), or null when it cannot
+ * be read. The year has two digits: the century is the latest one not after `today`.
+ */
+export function birthDateFromTaxCode(taxCode: string, today: string): string | null {
+  const code = taxCode.trim().toUpperCase();
+  if (!PERSONAL_TAX_CODE.test(code)) return null;
+  // Omocodia: digits may be replaced by the letters L to V (0 to 9).
+  const digits = (s: string) => Number(s.replace(/[A-Z]/g, (c) => String("LMNPQRSTUV".indexOf(c))));
+  const shortYear = digits(code.slice(6, 8));
+  const month = TAX_CODE_MONTHS.indexOf(code[8]) + 1;
+  const day = digits(code.slice(9, 11)) % 40; // 40 is added for women
+  const year = 2000 + shortYear <= Number(today.slice(0, 4)) ? 2000 + shortYear : 1900 + shortYear;
+  const birth = new Date(Date.UTC(year, month - 1, day));
+  if (month === 0 || birth.getUTCMonth() !== month - 1 || birth.getUTCDate() !== day) return null;
+  return birth.toISOString().slice(0, 10);
+}
+
+/** Completed years between two ISO dates. */
+export function ageOn(birthDate: string, today: string): number {
+  const years = Number(today.slice(0, 4)) - Number(birthDate.slice(0, 4));
+  return today.slice(5) < birthDate.slice(5) ? years - 1 : years;
+}
+
 export const ProfileSchema = z
   .object({
     firstName: z.string(),

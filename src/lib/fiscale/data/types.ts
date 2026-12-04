@@ -87,7 +87,8 @@ export interface TaxCredit {
 
 export interface FiscalDataset {
   source: "demo" | "supabase";
-  owner: { name: string; vatNumber: string };
+  /** `birthDate` is read from the codice fiscale; missing in the demo data. */
+  owner: { name: string; vatNumber: string; birthDate?: string | null };
   profile: FiscalProfile;
   clients: ClientRow[];
   invoices: InvoiceRow[];

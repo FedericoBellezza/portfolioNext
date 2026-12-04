@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowLeft, CalendarClock, FileText, FolderOpen, LayoutDashboard, LogOut, MessagesSquare, Plus, UserCog, Users } from "lucide-react";
+import { ArrowLeft, Briefcase, CalendarClock, FileText, FolderOpen, LayoutDashboard, LogOut, MessagesSquare, Plus, UserCog, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 const TABS = [
@@ -21,6 +21,7 @@ const TABS = [
     match: ["/dashboard/fiscale/scadenze", "/dashboard/fiscale/inps-spese", "/dashboard/fiscale/export"],
   },
   { href: "/dashboard/fiscale/documenti", label: "Documenti", icon: FolderOpen, match: ["/dashboard/fiscale/documenti"] },
+  { href: "/dashboard/fiscale/dipendente", label: "Da dipendente", icon: Briefcase, match: ["/dashboard/fiscale/dipendente"] },
   { href: "/dashboard/fiscale/chiedi", label: "Chiedi", icon: MessagesSquare, match: ["/dashboard/fiscale/chiedi"] },
   { href: "/dashboard/fiscale/profilo", label: "Profilo", icon: UserCog, match: ["/dashboard/fiscale/profilo"] },
 ];

@@ -329,8 +329,14 @@ export function projectYearRevenue(
 }
 
 export interface MonthlyNet {
-  /** Average net per month of activity. */
+  /** Average net per month on a year of `yearRevenue`. */
   monthly: Cents;
+  /** Net of that whole year. */
+  yearly: Cents;
+  /** Yearly revenue `monthly` is computed on: see `basis`. */
+  yearRevenue: Cents;
+  /** `"last12"`: revenue of the last 12 months; `"pace"`: the current pace held until 31/12. */
+  basis: "last12" | "pace";
   /** Months of activity elapsed in the year (1 Jan or the start date → asOf). */
   monthsElapsed: number;
 }
@@ -343,7 +349,8 @@ export interface MonthlyNet {
  * dividing the year-to-date net by the months would charge the whole year's
  * fixed INPS to fewer months. With costs pro rata this is the same as the
  * year's net at the current collection pace divided by the months of activity.
- * Null in the first 30 days, when an average says nothing yet.
+ * The revenue of the last 12 months, when given, takes the place of that pace.
+ * Without the last 12 months, null in the first 30 days: a pace says nothing yet.
  */
 export function monthlyNetAverage(args: {
   /** Revenue of the year up to `asOf`. */
@@ -351,6 +358,8 @@ export function monthlyNetAverage(args: {
   asOf: string;
   /** INPS deductible in the year (paid within it). */
   inpsDeducted: Cents;
+  /** Revenue of the last 12 months, when the history covers them all. */
+  last12Revenue?: Cents | null;
   /** Other costs of the year that reduce the net but not the taxes (e.g. the INAIL premium). */
   otherCosts?: Cents;
   profile?: FiscalProfile;
@@ -362,18 +371,19 @@ export function monthlyNetAverage(args: {
   const yearEnd = Date.UTC(year, 11, 31);
   const elapsed = (day(args.asOf) - yearStart) / 86_400_000 + 1;
   const total = (yearEnd - yearStart) / 86_400_000 + 1;
-  if (elapsed < 30 || total <= 0 || elapsed > total) return null;
+  const last12 = args.last12Revenue ?? null;
+  if ((elapsed < 30 && last12 === null) || total <= 0 || elapsed > total) return null;
 
   const daysInYear = (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / 86_400_000;
   const monthOfDays = daysInYear / 12;
-  const atPace = computeTaxYear({
-    year,
-    grossRevenue: roundCents((args.ytdRevenue * total) / elapsed),
-    inpsDeducted: args.inpsDeducted,
-    profile,
-  });
+  const yearRevenue = last12 ?? roundCents((args.ytdRevenue * total) / elapsed);
+  const r = computeTaxYear({ year, grossRevenue: yearRevenue, inpsDeducted: args.inpsDeducted, profile });
+  const yearly = r.netAccrual - (args.otherCosts ?? 0);
   return {
-    monthly: roundCents((atPace.netAccrual - (args.otherCosts ?? 0)) / (total / monthOfDays)),
+    monthly: roundCents(yearly / (total / monthOfDays)),
+    yearly,
+    yearRevenue,
+    basis: last12 === null ? "pace" : "last12",
     monthsElapsed: elapsed / monthOfDays,
   };
 }

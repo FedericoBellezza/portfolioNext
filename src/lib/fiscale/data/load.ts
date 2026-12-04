@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { toCents } from "../money";
+import { birthDateFromTaxCode } from "../profile";
 import { DEFAULT_PROFILE, type FiscalProfile } from "../tax-config";
 import { demoDataset } from "./demo";
 import type { FileCheck, FiscalDataset, InvoiceRow } from "./types";
@@ -96,7 +97,11 @@ export async function loadDataset(): Promise<FiscalDataset> {
   const p = profile.data as Row;
   return {
     source: "supabase",
-    owner: { name: `${p.first_name} ${p.last_name}`, vatNumber: String(p.vat_number) },
+    owner: {
+      name: `${p.first_name} ${p.last_name}`,
+      vatNumber: String(p.vat_number),
+      birthDate: birthDateFromTaxCode(String(p.tax_code ?? ""), new Date().toISOString().slice(0, 10)),
+    },
     profile: profileFromRow(p),
     clients: (clients.data ?? []).map((c: Row) => ({
       id: String(c.id),

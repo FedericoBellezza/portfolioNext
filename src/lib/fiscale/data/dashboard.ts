@@ -27,6 +27,31 @@ function stampDutyByQuarter(data: FiscalDataset) {
   return out;
 }
 
+export interface Last12Months {
+  revenue: Cents;
+  /** First and last month counted, "YYYY-MM". */
+  from: string;
+  to: string;
+}
+
+/**
+ * Invoiced in the last 12 closed months (the running one is left out, so a month
+ * never counts twice or not at all depending on the day). Null when the first
+ * invoice is later than the start of that window: the history does not cover it.
+ */
+export function last12Months(invoices: FiscalDataset["invoices"], asOf: string): Last12Months | null {
+  const index = (iso: string) => yearOf(iso) * 12 + Number(iso.slice(5, 7)) - 1;
+  const month = (i: number) => `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}`;
+  const end = index(asOf);
+  const start = end - 12;
+  const issued = invoices.flatMap((i) =>
+    i.status === "issued" && i.issueDate ? [{ month: index(i.issueDate), total: i.total }] : [],
+  );
+  if (!issued.some((i) => i.month <= start)) return null;
+  const revenue = sumCents(issued.filter((i) => i.month >= start && i.month < end).map((i) => i.total));
+  return revenue > 0 ? { revenue, from: month(start), to: month(end - 1) } : null;
+}
+
 export interface DashboardModel {
   asOf: string;
   year: number;
@@ -38,8 +63,10 @@ export interface DashboardModel {
   projected: TaxYearResult;
   /** Invoiced this year up to today, stamp duty charged to the client included. */
   invoicedYtd: Cents;
-  /** Average net per month on what was invoiced (as if all collected); null in the first 30 days. */
+  /** Average net per month on what was invoiced (as if all collected); see `monthlyNetAverage`. */
   monthlyNet: MonthlyNet | null;
+  /** The last 12 months of invoices; null until the history covers them. */
+  last12: Last12Months | null;
   /**
    * INAIL premium of the year: what was paid in it, else the estimate of the
    * calendar (last premium). Not deductible in the forfettario, so it lowers
@@ -137,7 +164,9 @@ export function buildDashboard(data: FiscalDataset, asOf: string): DashboardMode
     : { amount: schedule.find((i) => i.key === `inail:${C}`)?.amount ?? 0, estimate: true };
 
   // The owner reads the monthly average on what was invoiced, as if it were all collected.
+  const last12 = last12Months(data.invoices, asOf);
   const monthlyNet = monthlyNetAverage({
+    last12Revenue: last12?.revenue,
     ytdRevenue: invoicedYtd,
     asOf,
     inpsDeducted: inpsDeductedYearEnd,
@@ -176,6 +205,7 @@ export function buildDashboard(data: FiscalDataset, asOf: string): DashboardMode
     projected,
     invoicedYtd,
     monthlyNet,
+    last12,
     inail: inailYear,
     net: yearEndOnCurrentRevenue.netAccrual - inailYear.amount,
     schedule,

@@ -11,11 +11,20 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { buildDashboard } from "@/lib/fiscale/data/dashboard";
+import {
+  businessYear,
+  comparisonDefaults,
+  comparisonYear,
+  DEFAULT_SURTAX_RATE,
+  employeeEquivalent,
+  matchingInvestment,
+} from "@/lib/fiscale/employee-equivalent";
+import { ageOn } from "@/lib/fiscale/profile";
 import type { FiscalDataset } from "@/lib/fiscale/data/types";
 import { sumCents } from "@/lib/fiscale/money";
 import { yearOf } from "@/lib/fiscale/tax-calculator";
 import { DeadlineList, SplitBar, ThresholdMeter } from "./charts";
-import { date, daysBetween, eur, pct, shortDate } from "./format";
+import { date, daysBetween, euro, eur, monthYear, pct, shortDate } from "./format";
 import { btn, card, cx, DemoNotice, Disclosure, PageTitle, Panel, Stat, TextLink } from "./ui";
 import { YearFlowChart } from "./year-flow-chart";
 
@@ -61,6 +70,19 @@ export function Overview({
   const next = m.reserve.upcoming.find((i) => (i.amount > 0 || i.unknownAmount) && daysBetween(asOf, i.dueDate) <= 30);
   const limitWarning = m.projected.revenueLimit.status !== "ok";
   const invoicedYtd = m.invoicedYtd;
+
+  // Same starting figures as the "Da dipendente" page, with the pension matched.
+  const comparison = comparisonDefaults(m);
+  const businessInput = {
+    year: comparisonYear(m.year, data.profile),
+    revenue: comparison.yearRevenue,
+    otherCosts: comparison.otherCosts,
+    profile: data.profile,
+  };
+  const business = businessYear(businessInput);
+  const age = data.owner.birthDate ? ageOn(data.owner.birthDate, asOf) : null;
+  const goal = matchingInvestment(age, businessInput);
+  const equivalent = business.net > 0 ? employeeEquivalent(business, goal, DEFAULT_SURTAX_RATE) : null;
 
   const todos: Todo[] = [];
   if (m.overdue.length > 0)
@@ -212,26 +234,51 @@ export function Overview({
           />
           <Stat
             label="Ti resta"
-            value={eur(m.net)}
+            value={eur(m.monthlyNet?.yearly ?? m.net)}
             hint={
               <div className="space-y-1.5">
                 <p>
-                  Sull&apos;incassato, dopo imposta sostitutiva e contributi INPS
-                  {m.inail.amount > 0 ? " e premio INAIL" : ""} dell&apos;anno
+                  {!m.monthlyNet ? (
+                    "Sull'incassato"
+                  ) : m.last12 ? (
+                    <>
+                      All&apos;anno, sul fatturato degli ultimi 12 mesi (<span className="fi-num">{eur(m.last12.revenue)}</span>,{" "}
+                      {monthYear(m.last12.from)} – {monthYear(m.last12.to)})
+                    </>
+                  ) : (
+                    <>
+                      All&apos;anno, se continui a fatturare a questo ritmo fino al 31/12 (circa{" "}
+                      <span className="fi-num">{eur(m.monthlyNet.yearRevenue)}</span>)
+                    </>
+                  )}
+                  , dopo imposta sostitutiva e contributi INPS{m.inail.amount > 0 ? " e premio INAIL" : ""}
                 </p>
                 {m.monthlyNet && (
-                  <p
-                    className="border-t border-[var(--fi-rule)] pt-1.5"
-                    title={`Fatturato in ${months(m.monthlyNet.monthsElapsed)} mesi, come se fosse tutto incassato, con imposta e contributi dell'anno ripartiti sui mesi.`}
-                  >
+                  <p className="border-t border-[var(--fi-rule)] pt-1.5">
                     In media <span className="fi-num font-medium text-[var(--fi-ink)]">{eur(m.monthlyNet.monthly)}</span> netti al
-                    mese, calcolati sul fatturato (come se fosse tutto incassato)
+                    mese, come se il fatturato fosse tutto incassato
                   </p>
                 )}
               </div>
             }
           />
         </div>
+
+        {equivalent && (
+          <section className={cx(card, "flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between")} aria-labelledby="employee-title">
+            <div>
+              <h2 id="employee-title" className="text-[15px] font-semibold">Se fossi dipendente</h2>
+              <p className="mt-1 max-w-[70ch] text-sm text-[var(--fi-ink-2)]">
+                Equivale a circa{" "}
+                <span className="fi-num font-medium text-[var(--fi-ink)]">{euro(equivalent.employee.net / 13)}</span> netti per 13
+                mensilità, più TFR, ferie e permessi. Per avere la stessa pensione dovresti investire{" "}
+                <span className="fi-num font-medium text-[var(--fi-ink)]">{euro(equivalent.invest / 12)}</span> al mese
+                {goal === "pension" ? "." : " in un ETF mondiale, al rendimento storico."}
+              </p>
+            </div>
+            <TextLink href="/dashboard/fiscale/dipendente">Vedi il confronto</TextLink>
+          </section>
+        )}
 
         {/* Da fare + prossime scadenze */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
@@ -339,7 +386,11 @@ export function Overview({
                     ...(m.monthlyNet
                       ? [
                           [
-                            `Netto medio al mese: fatturato di ${months(m.monthlyNet.monthsElapsed)} mesi, imposta, contributi${m.inail.amount > 0 ? " e INAIL" : ""} dell'anno ripartiti sui mesi`,
+                            `Netto medio al mese ${
+                              m.last12
+                                ? `sugli ultimi 12 mesi: ${eur(m.last12.revenue)} fatturati da ${monthYear(m.last12.from)} a ${monthYear(m.last12.to)}`
+                                : `al ritmo attuale: ${eur(invoicedYtd)} fatturati in ${months(m.monthlyNet.monthsElapsed)} mesi, portati al 31/12 (${eur(m.monthlyNet.yearRevenue)})`
+                            }; tolti imposta, contributi${m.inail.amount > 0 ? " e INAIL" : ""} e diviso per i mesi di attività dell'anno`,
                             eur(m.monthlyNet.monthly),
                           ],
                         ]

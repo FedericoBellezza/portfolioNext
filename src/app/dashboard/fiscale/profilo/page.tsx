@@ -1,7 +1,9 @@
 import { connection } from "next/server";
 import { fiscaleDb } from "@/lib/fiscale/data/load";
-import { profileFormValues } from "@/lib/fiscale/profile";
+import { todayInRome } from "@/lib/fiscale/data/dashboard";
+import { ageOn, birthDateFromTaxCode, profileFormValues } from "@/lib/fiscale/profile";
 import { createClient } from "@/lib/supabase/server";
+import { date } from "../components/format";
 import { PageTitle } from "../components/ui";
 import { ProfileForm } from "./profile-form";
 
@@ -14,6 +16,10 @@ export default async function ProfiloPage() {
   const db = await fiscaleDb();
   const { data: row } = await db.from("fiscal_profiles").select("*").maybeSingle();
 
+  const initial = profileFormValues(row, auth.user?.email ?? null);
+  const today = todayInRome();
+  const birth = birthDateFromTaxCode(initial.taxCode, today);
+
   return (
     <>
       <PageTitle
@@ -24,7 +30,11 @@ export default async function ProfiloPage() {
             : "Finché non lo crei la dashboard mostra dati dimostrativi. Bastano pochi minuti: li trovi nella visura camerale e nel certificato di attribuzione della partita IVA."
         }
       />
-      <ProfileForm initial={profileFormValues(row, auth.user?.email ?? null)} isNew={!row} />
+      <ProfileForm
+        initial={initial}
+        isNew={!row}
+        birthNote={birth ? `Nascita: ${date(birth)}, ${ageOn(birth, today)} anni. Serve al calcolo della pensione.` : null}
+      />
     </>
   );
 }

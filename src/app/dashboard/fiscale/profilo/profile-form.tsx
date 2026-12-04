@@ -23,7 +23,7 @@ function Group({ title, description, children }: { title: string; description?: 
   );
 }
 
-export function ProfileForm({ initial, isNew }: { initial: ProfileInput; isNew: boolean }) {
+export function ProfileForm({ initial, isNew, birthNote = null }: { initial: ProfileInput; isNew: boolean; birthNote?: string | null }) {
   const router = useRouter();
   const [state, action, pending] = useActionState<ProfileFormState, FormData>(saveProfileAction, null);
   const invalid = (field: string) => (state && !state.ok && state.field === field ? true : undefined);
@@ -61,6 +61,7 @@ export function ProfileForm({ initial, isNew }: { initial: ProfileInput; isNew: 
           <div>
             <label htmlFor="taxCode" className={label}>Codice fiscale</label>
             <input id="taxCode" name="taxCode" defaultValue={initial.taxCode} maxLength={16} autoComplete="off" className="uppercase" aria-invalid={invalid("taxCode")} />
+            {birthNote && <p className={hint}>{birthNote}</p>}
           </div>
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-6">

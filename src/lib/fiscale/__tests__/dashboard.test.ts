@@ -63,7 +63,7 @@ describe("dashboard model", () => {
 
   it("averages the monthly net on what was invoiced, not on what was collected", () => {
     expect(m.monthlyNet).toEqual(
-      monthlyNetAverage({ ytdRevenue: m.invoicedYtd, asOf: m.asOf, inpsDeducted: m.yearEndOnCurrentRevenue.inpsDeducted, profile: data.profile }),
+      monthlyNetAverage({ ytdRevenue: m.invoicedYtd, last12Revenue: m.last12?.revenue, asOf: m.asOf, inpsDeducted: m.yearEndOnCurrentRevenue.inpsDeducted, profile: data.profile }),
     );
   });
 

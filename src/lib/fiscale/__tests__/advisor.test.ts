@@ -52,6 +52,10 @@ describe("fiscal snapshot", () => {
     expect(snapshot).toContain("spostata al 20/07/2026");
   });
 
+  it("explains the monthly average shown in the overview", () => {
+    expect(snapshot).toMatch(/Netto medio al mese mostrato nella card "Ti resta".*(ultimi 12 mesi|se il ritmo continua fino al 31\/12).*netti all'anno/);
+  });
+
   it("lists the archive with the file to open, and the title only when there is no file", () => {
     expect(snapshot).toContain("da aprire con Read se servono");
     expect(snapshot).toContain("- 02-visura-camerale.pdf · Camera di commercio e visure · Visura camerale (2026)");

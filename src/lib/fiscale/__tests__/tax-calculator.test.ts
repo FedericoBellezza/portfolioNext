@@ -235,6 +235,13 @@ describe("projection and per-invoice estimate", () => {
     const costsSoFar = (year.inpsDue.total + year.substituteTax) * share;
     expect(Math.abs(avg.monthly - (ytd - costsSoFar) / avg.monthsElapsed)).toBeLessThan(200); // within 2 €
 
+    expect(avg.basis).toBe("pace");
+    expect(avg.yearRevenue).toBe(Math.round((ytd * 365) / 309));
+    // The last 12 months take the place of the pace, also in early January.
+    const trailing = monthlyNetAverage({ ytdRevenue: ytd, last12Revenue: toCents(30_000), asOf: "2026-01-20", inpsDeducted: deducted, profile: p })!;
+    expect(trailing).toMatchObject({ basis: "last12", yearRevenue: toCents(30_000) });
+    expect(trailing.monthly).toBe(Math.round(trailing.yearly / 12));
+
     // Dividing the year-to-date net by the months would charge the whole year's fixed INPS to 10 months.
     const naive = computeTaxYear({ year: 2026, grossRevenue: ytd, inpsDeducted: deducted, profile: p }).netAccrual / avg.monthsElapsed;
     expect(avg.monthly).toBeGreaterThan(naive);
